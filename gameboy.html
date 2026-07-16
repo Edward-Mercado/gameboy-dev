@@ -1,0 +1,2246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Game Boy Pixel & Screen Editor</title>
+    <style>
+        /* Modern slate dark mode with emerald green highlights */
+        :root {
+            --bg-color: #0f172a;
+            --panel-bg: #1e293b;
+            --border-color: #334155;
+            --text-color: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent-color: #10b981;
+            --accent-hover: #059669;
+            --danger-color: #ef4444;
+            --grid-line: rgba(148, 163, 184, 0.15);
+            
+            /* Game Boy Palettes */
+            --dmg-0: #9bbc0f;
+            --dmg-1: #8bac0f;
+            --dmg-2: #306230;
+            --dmg-3: #0f380f;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            padding: 20px;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid var(--border-color);
+            padding-bottom: 15px;
+        }
+
+        .header-title h1 {
+            font-size: 24px;
+            font-weight: 800;
+            color: var(--accent-color);
+            letter-spacing: -0.5px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .header-title p {
+            font-size: 13px;
+            color: var(--text-muted);
+            margin-top: 4px;
+        }
+
+        .header-controls {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+        }
+
+        select, button, input[type="text"], textarea {
+            background-color: #0f172a;
+            border: 1px solid var(--border-color);
+            color: var(--text-color);
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 14px;
+            outline: none;
+            transition: all 0.2s ease;
+        }
+
+        select:focus, button:focus, input[type="text"]:focus, textarea:focus {
+            border-color: var(--accent-color);
+            box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2);
+        }
+
+        button {
+            cursor: pointer;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        button:hover {
+            border-color: var(--accent-color);
+            background-color: rgba(16, 185, 129, 0.1);
+        }
+
+        button.primary {
+            background-color: var(--accent-color);
+            color: #0f172a;
+            border-color: var(--accent-color);
+        }
+
+        button.primary:hover {
+            background-color: var(--accent-hover);
+            color: #fff;
+        }
+
+        button.danger:hover {
+            background-color: rgba(239, 68, 68, 0.1);
+            border-color: var(--danger-color);
+            color: var(--danger-color);
+        }
+
+        /* Navigation Tabs */
+        .tabs {
+            display: flex;
+            gap: 8px;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 1px;
+        }
+
+        .tab-btn {
+            background: none;
+            border: none;
+            border-bottom: 2px solid transparent;
+            border-radius: 0;
+            padding: 10px 20px;
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+
+        .tab-btn:hover {
+            color: var(--text-color);
+            background: none;
+            border-bottom-color: var(--border-color);
+        }
+
+        .tab-btn.active {
+            color: var(--accent-color);
+            border-bottom-color: var(--accent-color);
+            font-weight: 700;
+        }
+
+        /* Layout Grid */
+        .tab-content {
+            display: none;
+            gap: 20px;
+            grid-template-columns: 280px 1fr 340px;
+            align-items: start;
+        }
+
+        .tab-content.active {
+            display: grid;
+        }
+
+        /* Panel Common */
+        .panel {
+            background-color: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+
+        .panel-title {
+            font-size: 16px;
+            font-weight: 700;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .panel-subtitle {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-top: -10px;
+        }
+
+        /* Tileset Library Panel */
+        .tileset-container {
+            max-height: 600px;
+            overflow-y: auto;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            background-color: #0f172a;
+            padding: 10px;
+        }
+
+        .tileset-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+        }
+
+        .tile-card {
+            aspect-ratio: 1;
+            background-color: var(--panel-bg);
+            border: 2px solid var(--border-color);
+            border-radius: 6px;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            padding: 4px;
+            image-rendering: pixelated;
+        }
+
+        .tile-card:hover {
+            border-color: var(--text-muted);
+        }
+
+        .tile-card.active {
+            border-color: var(--accent-color);
+            background-color: rgba(16, 185, 129, 0.1);
+        }
+
+        .tile-card canvas {
+            width: 100%;
+            height: 100%;
+            border-radius: 4px;
+        }
+
+        .tile-card-label {
+            position: absolute;
+            bottom: 2px;
+            right: 2px;
+            background-color: rgba(15, 23, 42, 0.8);
+            color: var(--text-muted);
+            font-family: monospace;
+            font-size: 8px;
+            padding: 1px 3px;
+            border-radius: 3px;
+        }
+
+        .tile-card.active .tile-card-label {
+            color: var(--accent-color);
+            font-weight: bold;
+        }
+
+        /* Workspace (Middle) Panel */
+        .workspace-panel {
+            align-items: center;
+        }
+
+        .editor-container {
+            position: relative;
+            background-color: #000;
+            border: 4px solid var(--border-color);
+            border-radius: 8px;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.8);
+            cursor: crosshair;
+            user-select: none;
+            touch-action: none;
+        }
+
+        #editor-canvas {
+            display: block;
+            image-rendering: pixelated;
+        }
+
+        /* Editor Toolbar */
+        .toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            width: 100%;
+            justify-content: center;
+        }
+
+        .tool-btn {
+            padding: 8px;
+            aspect-ratio: 1;
+            width: 38px;
+            height: 38px;
+            border-radius: 6px;
+        }
+
+        .tool-btn.active {
+            background-color: var(--accent-color);
+            color: #0f172a;
+            border-color: var(--accent-color);
+        }
+
+        /* Palette Selector */
+        .palette-selector {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            padding: 10px;
+            background-color: #0f172a;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+        }
+
+        .color-option {
+            width: 44px;
+            height: 44px;
+            border-radius: 8px;
+            border: 3px solid var(--border-color);
+            cursor: pointer;
+            position: relative;
+            transition: transform 0.1s ease;
+        }
+
+        .color-option:hover {
+            transform: scale(1.08);
+        }
+
+        .color-option.active {
+            border-color: var(--accent-color);
+            box-shadow: 0 0 8px var(--accent-color);
+        }
+
+        .color-option-label {
+            position: absolute;
+            top: -2px;
+            left: -2px;
+            background-color: rgba(15, 23, 42, 0.9);
+            color: var(--text-color);
+            font-family: monospace;
+            font-size: 10px;
+            width: 16px;
+            height: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 5px;
+            border: 1px solid var(--border-color);
+        }
+
+        /* Right Panel: Previews & Code */
+        .preview-box {
+            display: flex;
+            gap: 16px;
+            align-items: center;
+            justify-content: center;
+            background-color: #0f172a;
+            padding: 15px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+        }
+
+        .preview-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+
+        .preview-item canvas {
+            background-color: #000;
+            border: 1px solid var(--border-color);
+            image-rendering: pixelated;
+        }
+
+        /* Tabs inside panels for code formats */
+        .panel-tabs {
+            display: flex;
+            border-bottom: 1px solid var(--border-color);
+            gap: 4px;
+        }
+
+        .panel-tab-btn {
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            font-size: 12px;
+            padding: 6px 10px;
+            border-radius: 4px 4px 0 0;
+        }
+
+        .panel-tab-btn.active {
+            background-color: #0f172a;
+            color: var(--accent-color);
+            font-weight: 600;
+            border: 1px solid var(--border-color);
+            border-bottom-color: #0f172a;
+        }
+
+        .code-container {
+            position: relative;
+        }
+
+        textarea.code-output {
+            width: 100%;
+            height: 160px;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 11px;
+            line-height: 1.4;
+            background-color: #0f172a;
+            color: #34d399;
+            padding: 10px;
+            border-radius: 8px;
+            resize: none;
+        }
+
+        .copy-badge {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            background-color: rgba(16, 185, 129, 0.2);
+            color: var(--accent-color);
+            border: 1px solid var(--accent-color);
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 10px;
+            cursor: pointer;
+        }
+
+        .copy-badge:hover {
+            background-color: var(--accent-color);
+            color: #0f172a;
+        }
+
+        /* Map Designer Layout adaptations */
+        .map-designer-grid {
+            grid-template-columns: 240px 1fr 300px;
+        }
+
+        .map-canvas-container {
+            border: 4px solid var(--border-color);
+            border-radius: 8px;
+            background-color: #000;
+            overflow: auto;
+            max-width: 100%;
+            max-height: 520px;
+            cursor: pointer;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.8);
+        }
+
+        #map-canvas {
+            display: block;
+            image-rendering: pixelated;
+        }
+
+        .coordinates-info {
+            font-size: 13px;
+            color: var(--text-muted);
+            display: flex;
+            justify-content: space-between;
+            width: 100%;
+            background-color: #0f172a;
+            padding: 8px 12px;
+            border-radius: 6px;
+            border: 1px solid var(--border-color);
+        }
+
+        /* Import Section styling */
+        .import-box {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        /* Project Manager styling */
+        .project-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+        }
+
+        .project-card {
+            background-color: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .project-card h3 {
+            font-size: 16px;
+            color: var(--accent-color);
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 8px;
+        }
+
+        .project-card p {
+            font-size: 13px;
+            color: var(--text-muted);
+            line-height: 1.4;
+        }
+
+        .project-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: auto;
+        }
+
+        .file-input-wrapper {
+            position: relative;
+            display: inline-block;
+        }
+
+        .file-input-wrapper input[type="file"] {
+            position: absolute;
+            left: 0;
+            top: 0;
+            opacity: 0;
+            width: 100%;
+            height: 100%;
+            cursor: pointer;
+        }
+
+        /* Utility classes */
+        .text-center { text-align: center; }
+        .flex-row { display: flex; flex-direction: row; gap: 8px; }
+        .flex-col { display: flex; flex-direction: column; gap: 8px; }
+        .justify-between { justify-content: space-between; }
+        .align-center { align-items: center; }
+        .w-100 { width: 100%; }
+        .mt-8 { margin-top: 8px; }
+
+        /* Grid Switcher style */
+        .switch-container {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+
+        /* Scrollbars */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: var(--border-color);
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--text-muted);
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="header-title">
+            <h1>
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent-color);">
+                    <rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect>
+                    <line x1="12" x1_2="12" y1="18" y2="18"></line>
+                    <rect x="8" y="5" width="8" height="6"></rect>
+                </svg>
+                GB Studio Pixel & Screen Companion
+            </h1>
+            <p>Develop sprites, tile patterns, and entire screen maps for the Game Boy (DMG/Pocket/Light)</p>
+        </div>
+        <div class="header-controls">
+            <div class="switch-container">
+                <span>Theme:</span>
+                <select id="palette-theme-select">
+                    <option value="dmg">Classic DMG Green</option>
+                    <option value="pocket">Game Boy Pocket Grey</option>
+                    <option value="light">Game Boy Light Teal</option>
+                    <option value="rust">Chocolate / Rust</option>
+                    <option value="cyberpunk">Cyberpunk Neon</option>
+                    <option value="obsidian">Slate Modern Dark</option>
+                </select>
+            </div>
+            <button class="primary" id="btn-quick-save">⚡ Quick Save JSON</button>
+        </div>
+    </header>
+
+    <!-- Navigation Tabs -->
+    <div class="tabs">
+        <button class="tab-btn active" data-tab="tile-editor-tab">Tile & Sprite Editor</button>
+        <button class="tab-btn" data-tab="map-designer-tab">Screen Map Designer</button>
+        <button class="tab-btn" data-tab="project-tab">Project Hub & File Pipeline</button>
+    </div>
+
+    <!-- TAB 1: Tile & Sprite Editor -->
+    <div id="tile-editor-tab" class="tab-content active">
+        <!-- Left Panel: Tileset Grid -->
+        <div class="panel">
+            <div class="panel-title">
+                <span>Tileset Library</span>
+                <button style="padding: 4px 8px; font-size: 11px;" id="btn-clear-tileset" class="danger">Clear All</button>
+            </div>
+            <div class="panel-subtitle">128 available pattern blocks (16 bytes each)</div>
+            
+            <div class="tileset-container">
+                <div class="tileset-grid" id="tileset-grid">
+                    <!-- Javascript will dynamically populate 128 tiles here -->
+                </div>
+            </div>
+            
+            <div class="flex-col">
+                <div style="font-size: 12px; color: var(--text-muted); display: flex; justify-content: space-between;">
+                    <span id="tileset-selected-count">1 / 128 Selected</span>
+                    <span id="tileset-offset-label">VRAM Offset: $8000</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Center Panel: Large Workspace -->
+        <div class="panel workspace-panel">
+            <div class="panel-title w-100 justify-between">
+                <span>Pixel Workspace</span>
+                <div class="switch-container">
+                    <input type="checkbox" id="chk-show-grid" checked>
+                    <label for="chk-show-grid">Show Grid</label>
+                </div>
+            </div>
+
+            <!-- Editor Grid -->
+            <div class="editor-container">
+                <canvas id="editor-canvas" width="320" height="320"></canvas>
+            </div>
+
+            <!-- Toolbar -->
+            <div class="toolbar">
+                <button class="tool-btn active" id="tool-pencil" title="Pencil (Draw)">✏️</button>
+                <button class="tool-btn" id="tool-eraser" title="Eraser (Color 0)">🧹</button>
+                <button class="tool-btn" id="tool-bucket" title="Paint Bucket (Fill)">🪣</button>
+                <button class="tool-btn" id="tool-picker" title="Color Picker">🧪</button>
+                
+                <div style="width: 2px; height: 26px; background-color: var(--border-color); margin: 0 4px; align-self: center;"></div>
+                
+                <button class="tool-btn" id="op-undo" title="Undo (Ctrl+Z)">↶</button>
+                <button class="tool-btn" id="op-redo" title="Redo (Ctrl+Y)">↷</button>
+                
+                <div style="width: 2px; height: 26px; background-color: var(--border-color); margin: 0 4px; align-self: center;"></div>
+
+                <button class="tool-btn" id="op-flip-h" title="Flip Horizontal">↔</button>
+                <button class="tool-btn" id="op-flip-v" title="Flip Vertical">↕</button>
+                <button class="tool-btn" id="op-rotate-cw" title="Rotate Clockwise">↻</button>
+                
+                <div style="width: 2px; height: 26px; background-color: var(--border-color); margin: 0 4px; align-self: center;"></div>
+
+                <button class="tool-btn" id="op-shift-u" title="Shift Up">▲</button>
+                <button class="tool-btn" id="op-shift-d" title="Shift Down">▼</button>
+                <button class="tool-btn" id="op-shift-l" title="Shift Left">◀</button>
+                <button class="tool-btn" id="op-shift-r" title="Shift Right">▶</button>
+                
+                <div style="width: 2px; height: 26px; background-color: var(--border-color); margin: 0 4px; align-self: center;"></div>
+
+                <button class="tool-btn danger" id="op-clear" title="Clear Grid">🗑️</button>
+                <button class="tool-btn" id="op-invert" title="Invert Colors">🌓</button>
+            </div>
+
+            <!-- Palette Selector -->
+            <div class="palette-selector">
+                <div class="color-option active" data-color="0" style="background-color: var(--dmg-0);">
+                    <span class="color-option-label">0</span>
+                </div>
+                <div class="color-option" data-color="1" style="background-color: var(--dmg-1);">
+                    <span class="color-option-label">1</span>
+                </div>
+                <div class="color-option" data-color="2" style="background-color: var(--dmg-2);">
+                    <span class="color-option-label">2</span>
+                </div>
+                <div class="color-option" data-color="3" style="background-color: var(--dmg-3);">
+                    <span class="color-option-label">3</span>
+                </div>
+                <div style="margin-left: 10px; font-size: 13px; color: var(--text-muted);">
+                    <span id="active-color-name">Color 0 (Base / Off)</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Panel: Tile Output & Previews -->
+        <div class="panel">
+            <div class="panel-title">Sprite Preview</div>
+            <div class="preview-box">
+                <div class="preview-item">
+                    <canvas id="preview-8" width="8" height="8"></canvas>
+                    <span>1x (8x8)</span>
+                </div>
+                <div class="preview-item">
+                    <canvas id="preview-16" width="16" height="16"></canvas>
+                    <span>2x (16x16)</span>
+                </div>
+                <div class="preview-item">
+                    <canvas id="preview-32" width="32" height="32"></canvas>
+                    <span>4x (32x32)</span>
+                </div>
+                <div class="preview-item">
+                    <canvas id="preview-64" width="64" height="64"></canvas>
+                    <span>8x (64x64)</span>
+                </div>
+            </div>
+
+            <div class="panel-title">Selected Tile Code</div>
+            <div class="panel-tabs">
+                <button class="panel-tab-btn active" data-format="hex">Hex List</button>
+                <button class="panel-tab-btn" data-format="gbdk">GBDK C</button>
+                <button class="panel-tab-btn" data-format="rgbds">RGBDS ASM</button>
+                <button class="panel-tab-btn" data-format="binary">Binary Hex</button>
+            </div>
+            
+            <div class="code-container">
+                <span class="copy-badge" id="btn-copy-tile-code">Copy Code</span>
+                <textarea class="code-output" id="tile-code-output" readonly></textarea>
+            </div>
+
+            <div class="panel-title">Import Hex Into Tile</div>
+            <div class="import-box">
+                <p style="font-size: 11px; color: var(--text-muted);">
+                    Paste 16 bytes of hex (e.g. <code>C0 80 00 00...</code>, or <code>0xC0, 0x80...</code>) to replace current tile:
+                </p>
+                <input type="text" id="tile-import-input" placeholder="C0 80 00 00 FF 00 C0 C0...">
+                <button class="w-100" id="btn-import-tile-hex">⚡ Import Hex Code</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 2: Screen Map Designer -->
+    <div id="map-designer-tab" class="tab-content">
+        <!-- Left Panel: Tileset Stamp Selector -->
+        <div class="panel">
+            <div class="panel-title">Stamp Library</div>
+            <div class="panel-subtitle">Select a tile below, then paint on the right canvas screen</div>
+            
+            <div class="tileset-container">
+                <div class="tileset-grid" id="tileset-grid-stamp">
+                    <!-- Javascript will dynamically populate 128 stamps here -->
+                </div>
+            </div>
+            
+            <div class="flex-col">
+                <div style="font-size: 12px; color: var(--text-muted);">
+                    Selected Stamp: <span id="stamp-selected-label" style="color: var(--accent-color); font-weight: bold;">Tile 0x00</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Center Panel: Screen Editor Grid -->
+        <div class="panel workspace-panel">
+            <div class="panel-title w-100 justify-between">
+                <span>Screen Map Grid</span>
+                <div style="display: flex; gap: 15px; align-items: center;">
+                    <div class="switch-container">
+                        <span>Zoom:</span>
+                        <select id="map-zoom-select">
+                            <option value="1">1x (160x144)</option>
+                            <option value="2">2x (320x288)</option>
+                            <option value="3" selected>3x (480x432)</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Screen Map Viewport -->
+            <div class="map-canvas-container" id="map-canvas-container">
+                <canvas id="map-canvas" width="480" height="432"></canvas>
+            </div>
+
+            <!-- Map Designer Toolbar -->
+            <div class="toolbar">
+                <button class="tool-btn active" id="map-tool-brush" title="Tile Brush (Stamp)">🖌️</button>
+                <button class="tool-btn" id="map-tool-eraser" title="Map Eraser (Set to 0x00)">🧹</button>
+                <button class="tool-btn" id="map-tool-fill" title="Flood Fill Screen with Stamp">🪣</button>
+                <div style="width: 2px; height: 26px; background-color: var(--border-color); margin: 0 4px; align-self: center;"></div>
+                <button style="padding: 0 12px; height: 38px;" class="danger" id="btn-clear-map">🗑️ Clear Entire Screen</button>
+                <button style="padding: 0 12px; height: 38px;" id="btn-fill-border">🧱 Draw Border (Bricks)</button>
+            </div>
+
+            <!-- Coordinates Panel -->
+            <div class="coordinates-info">
+                <span>Cursor: <strong id="map-coords">Col: 0, Row: 0</strong></span>
+                <span>Offset: <strong id="map-offset">Addr: $9800 + 0</strong></span>
+                <span>Active Stamp: <strong id="map-stamp-under-cursor">Tile 0x00</strong></span>
+            </div>
+        </div>
+
+        <!-- Right Panel: Screen Data Output -->
+        <div class="panel">
+            <div class="panel-title">Screen Layout Preview</div>
+            <div class="text-center" style="background-color: #0f172a; padding: 10px; border-radius: 8px; border: 1px solid var(--border-color);">
+                <canvas id="map-tiny-preview" width="160" height="144" style="image-rendering: pixelated; border: 1px solid var(--border-color); width: 100%; max-width: 160px; height: auto;"></canvas>
+                <div style="font-size: 11px; color: var(--text-muted); margin-top: 5px;">Original Game Boy Frame Buffer (160x144)</div>
+            </div>
+
+            <div class="panel-title">Screen Map Data (360 Bytes)</div>
+            <div class="panel-tabs">
+                <button class="panel-tab-btn active" id="map-format-c" data-mapformat="c">C Array</button>
+                <button class="panel-tab-btn" id="map-format-asm" data-mapformat="asm">RGBDS ASM</button>
+                <button class="panel-tab-btn" id="map-format-hex" data-mapformat="hex">Hex Bytes</button>
+            </div>
+
+            <div class="code-container">
+                <span class="copy-badge" id="btn-copy-map-code">Copy Map</span>
+                <textarea class="code-output" id="map-code-output" readonly></textarea>
+            </div>
+
+            <div class="flex-col">
+                <button class="primary" id="btn-download-map-bin">💾 Export Raw Screen Map (.map)</button>
+                <button id="btn-download-screen-png">🖼️ Download Screen Layout (.png)</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 3: Project Manager Hub -->
+    <div id="project-tab" class="tab-content">
+        <div class="panel" style="grid-column: span 3;">
+            <div class="panel-title" style="border:none; padding:0;">Project Hub & Asset Management</div>
+            <div class="panel-subtitle">Import and export files compatible with GBDK, RGBDS, GB Studio, and other retro Game Boy toolchains.</div>
+            
+            <div class="project-grid">
+                <!-- Card 1: Graphics Data (.2bpp) -->
+                <div class="project-card">
+                    <h3>Graphics Data Pipeline (CHR)</h3>
+                    <p>The standard Game Boy graphics format is 2bpp (2 bits per pixel). This encodes full sprites and tilesets into binary streams. Each tile is 16 bytes. 128 tiles equals exactly 2048 bytes of tile patterns.</p>
+                    <div class="project-actions">
+                        <button class="primary" id="btn-export-2bpp">💾 Save CHR (.2bpp)</button>
+                        <div class="file-input-wrapper">
+                            <button>📤 Load CHR (.2bpp / .bin)</button>
+                            <input type="file" id="import-2bpp-file" accept=".2bpp,.bin,.chr">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Card 2: Map Screen Data (.map) -->
+                <div class="project-card">
+                    <h3>Tilemap Layout Pipeline (MAP)</h3>
+                    <p>Tilemap files represent the screen coordinates. Game Boy screen fits 20x18 tiles (360 bytes total). Each byte represents the tile index (0-127) drawn at that screen coordinates slot (address index 0 to 359).</p>
+                    <div class="project-actions">
+                        <button class="primary" id="btn-export-map">💾 Save Layout (.map)</button>
+                        <div class="file-input-wrapper">
+                            <button>📤 Load Layout (.map / .bin)</button>
+                            <input type="file" id="import-map-file" accept=".map,.bin">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Card 3: Project Backup (JSON) -->
+                <div class="project-card">
+                    <h3>Workspace Backups (JSON)</h3>
+                    <p>Saves your exact current state including all 128 tile patterns, layout arrangement, zoom configuration, custom workspace parameters, and active configuration in a single local JSON backup file.</p>
+                    <div class="project-actions">
+                        <button class="primary" id="btn-export-json">💾 Backup Project JSON</button>
+                        <div class="file-input-wrapper">
+                            <button>📤 Restore Project JSON</button>
+                            <input type="file" id="import-json-file" accept=".json">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Card 4: Tileset PNG Image -->
+                <div class="project-card">
+                    <h3>Graphics Asset Sheets (PNG)</h3>
+                    <p>Extracts your complete tileset into a standard 2D image grid (8x16 grid of 8x8 pixels) for previewing, sharing, or loading into graphic programs like Aseprite or Photoshop. Saves using the active theme colors.</p>
+                    <div class="project-actions">
+                        <button class="primary" id="btn-export-tileset-png">🖼️ Download CHR Sheet (.png)</button>
+                    </div>
+                </div>
+            </div>
+
+            <div style="border-top: 1px solid var(--border-color); padding-top: 20px; display:flex; justify-content:space-between; align-items:center;">
+                <div>
+                    <strong style="color:var(--danger-color);">Danger Zone</strong>
+                    <p style="font-size: 12px; color: var(--text-muted);">This action will completely erase all your ongoing changes across both layouts and pixels.</p>
+                </div>
+                <button class="danger" id="btn-factory-reset">🔥 Erase All Workspace & Factory Reset</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN JAVASCRIPT LOGIC -->
+    <script>
+        // Core Palettes Array
+        const THEME_PALETTES = {
+            dmg: ['#9bbc0f', '#8bac0f', '#306230', '#0f380f'],
+            pocket: ['#e2e2e2', '#a0a0a0', '#5c5c5c', '#000000'],
+            light: ['#c2f1db', '#7ebca3', '#3e7a68', '#123c30'],
+            rust: ['#fce4a8', '#f09a59', '#a63725', '#300303'],
+            cyberpunk: ['#0ff0fc', '#ff007f', '#390099', '#0b001a'],
+            obsidian: ['#f8fafc', '#94a3b8', '#475569', '#0f172a']
+        };
+
+        let currentPaletteName = 'dmg';
+        let currentPalette = THEME_PALETTES.dmg;
+
+        // Constants
+        const NUM_TILES = 128;
+        const MAP_COLS = 20;
+        const MAP_ROWS = 18;
+        const MAP_SIZE = MAP_COLS * MAP_ROWS;
+
+        // Application State
+        let tiles = []; // array of 128 tiles (each tile is 8x8 array of colors 0-3)
+        let tilemap = new Uint8Array(MAP_SIZE); // screen tile indices (360 bytes)
+        
+        let activeTileIndex = 0;
+        let activeColor = 3;
+        let activeStamp = 1; // Default stamp is the smiley face (tile 1)
+        
+        let activeTool = 'pencil'; // pencil, eraser, bucket, picker
+        let activeMapTool = 'pencil'; // pencil, eraser, fill
+
+        let showGrid = true;
+        let isDrawing = false;
+        let isDrawingMap = false;
+
+        // History Stacks (Undo/Redo for individual pixel draws)
+        let undoStack = [];
+        let redoStack = [];
+        const MAX_HISTORY = 30;
+
+        // UI DOM Elements
+        const editorCanvas = document.getElementById('editor-canvas');
+        const chkShowGrid = document.getElementById('chk-show-grid');
+        const activeColorLabel = document.getElementById('active-color-name');
+        const tilesetSelectedCount = document.getElementById('tileset-selected-count');
+        const tilesetOffsetLabel = document.getElementById('tileset-offset-label');
+        const tileImportInput = document.getElementById('tile-import-input');
+        const tileCodeOutput = document.getElementById('tile-code-output');
+        const themeSelect = document.getElementById('palette-theme-select');
+        
+        const mapCanvas = document.getElementById('map-canvas');
+        const mapCoordsLabel = document.getElementById('map-coords');
+        const mapOffsetLabel = document.getElementById('map-offset');
+        const mapStampUnderCursor = document.getElementById('map-stamp-under-cursor');
+        const stampSelectedLabel = document.getElementById('stamp-selected-label');
+        const mapCodeOutput = document.getElementById('map-code-output');
+        const mapZoomSelect = document.getElementById('map-zoom-select');
+        const mapTinyPreview = document.getElementById('map-tiny-preview');
+
+        // Color names descriptive texts
+        const COLOR_DESCRIPTIONS = [
+            "Color 0 (Base / Transparent / White)",
+            "Color 1 (Light Shade / Light Green)",
+            "Color 2 (Dark Shade / Dark Green)",
+            "Color 3 (Opaque Foreground / Black)"
+        ];
+
+        // INITIALIZATION
+        function init() {
+            initWorkspace();
+            setupDefaultTiles();
+            setupDefaultMap();
+            renderTilesetGrid();
+            renderStampGrid();
+            
+            drawEditor();
+            updateTilePreviews();
+            updateTileCode();
+            
+            drawMap();
+            updateMapCode();
+
+            setupEventListeners();
+            registerKeyboardShortcuts();
+        }
+
+        function initWorkspace() {
+            // Allocate 128 empty tiles
+            tiles = [];
+            for (let t = 0; t < NUM_TILES; t++) {
+                let tile = [];
+                for (let r = 0; r < 8; r++) {
+                    tile.push(new Uint8Array(8));
+                }
+                tiles.push(tile);
+            }
+            
+            // Allocate empty map
+            tilemap.fill(0);
+        }
+
+        function setupDefaultTiles() {
+            // Pre-bake 5 interesting starter tiles so the developer isn't greeted with a blank screen
+            
+            // Tile 1: Cute Smiley Face
+            tiles[1] = [
+                [0,0,3,3,3,3,0,0],
+                [0,3,1,1,1,1,3,0],
+                [3,1,3,1,1,3,1,3],
+                [3,1,1,1,1,1,1,3],
+                [3,1,3,1,1,3,1,3],
+                [3,1,1,3,3,1,1,3],
+                [0,3,1,1,1,1,3,0],
+                [0,0,3,3,3,3,0,0]
+            ];
+
+            // Tile 2: Brick Wall Block
+            tiles[2] = [
+                [3,3,3,3,3,3,3,3],
+                [1,1,1,3,1,1,1,1],
+                [1,1,1,3,1,1,1,1],
+                [3,3,3,3,3,3,3,3],
+                [1,1,3,1,1,1,3,1],
+                [1,1,3,1,1,1,3,1],
+                [1,1,3,1,1,1,3,1],
+                [3,3,3,3,3,3,3,3]
+            ];
+
+            // Tile 3: Game Coin
+            tiles[3] = [
+                [0,0,3,3,3,3,0,0],
+                [0,3,2,2,2,2,3,0],
+                [3,2,1,0,0,1,2,3],
+                [3,2,0,1,1,0,2,3],
+                [3,2,0,1,1,0,2,3],
+                [3,2,1,0,0,1,2,3],
+                [0,3,2,2,2,2,3,0],
+                [0,0,3,3,3,3,0,0]
+            ];
+
+            // Tile 4: Character Block (Little Hero Face)
+            tiles[4] = [
+                [0,3,3,3,3,3,3,0],
+                [3,3,1,1,1,1,3,3],
+                [3,1,3,1,1,3,1,3],
+                [3,1,1,1,1,1,1,3],
+                [3,1,2,3,3,2,1,3],
+                [3,1,1,1,1,1,1,3],
+                [0,3,3,2,2,3,3,0],
+                [0,0,3,3,3,3,0,0]
+            ];
+
+            // Tile 5: Question Mark Block
+            tiles[5] = [
+                [3,3,3,3,3,3,3,3],
+                [3,0,0,3,3,0,0,3],
+                [3,0,3,0,0,3,0,3],
+                [3,0,0,0,3,0,0,3],
+                [3,0,0,3,0,0,0,3],
+                [3,0,0,3,0,0,0,3],
+                [3,0,0,0,0,0,0,3],
+                [3,3,3,3,3,3,3,3]
+            ];
+        }
+
+        function setupDefaultMap() {
+            // Build a simple starter border around the 20x18 screen using Brick Tiles (Tile 2)
+            for (let r = 0; r < MAP_ROWS; r++) {
+                for (let c = 0; c < MAP_COLS; c++) {
+                    const index = r * MAP_COLS + c;
+                    
+                    // Borders
+                    if (r === 0 || r === MAP_ROWS - 1 || c === 0 || c === MAP_COLS - 1) {
+                        tilemap[index] = 2; // Brick
+                    } else if (r === 5 && c > 4 && c < 15) {
+                        tilemap[index] = 2; // Floating Brick Wall Platforms
+                    } else if (r === 12 && c > 2 && c < 17) {
+                        tilemap[index] = 2; // Ground Block Platforms
+                    } else {
+                        tilemap[index] = 0; // Empty Sky
+                    }
+                }
+            }
+
+            // Scatter coins and blocks
+            tilemap[4 * MAP_COLS + 7] = 3;  // Coin
+            tilemap[4 * MAP_COLS + 9] = 5;  // Question block
+            tilemap[4 * MAP_COLS + 11] = 5; // Question block
+            tilemap[4 * MAP_COLS + 13] = 3; // Coin
+            
+            // Place hero in center
+            tilemap[11 * MAP_COLS + 10] = 4; // Hero character
+            tilemap[11 * MAP_COLS + 5] = 1;  // Smiley NPC
+        }
+
+        // TAB SWITCHING SYSTEM
+        function setupEventListeners() {
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const targetTabId = e.target.getAttribute('data-tab');
+                    
+                    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+                    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+                    
+                    e.target.classList.add('active');
+                    document.getElementById(targetTabId).classList.add('active');
+                    
+                    // Trigger redraws depending on active tab
+                    if (targetTabId === 'tile-editor-tab') {
+                        drawEditor();
+                        updateTilePreviews();
+                    } else if (targetTabId === 'map-designer-tab') {
+                        drawMap();
+                        updateTinyMapPreview();
+                    }
+                });
+            });
+
+            // Theme selection changer
+            themeSelect.addEventListener('change', (e) => {
+                currentPaletteName = e.target.value;
+                currentPalette = THEME_PALETTES[currentPaletteName];
+                
+                // Update workspace palette colors visuals
+                const colorOptions = document.querySelectorAll('.color-option');
+                colorOptions.forEach((opt, idx) => {
+                    opt.style.backgroundColor = currentPalette[idx];
+                });
+
+                // Redraw canvases
+                drawEditor();
+                updateTilePreviews();
+                drawMap();
+                updateTinyMapPreview();
+                renderTilesetGrid();
+                renderStampGrid();
+            });
+
+            // Grid lines checkbox change
+            chkShowGrid.addEventListener('change', (e) => {
+                showGrid = e.target.checked;
+                drawEditor();
+            });
+
+            // Workspace Drawing Logic (Canvas)
+            editorCanvas.addEventListener('pointerdown', startDrawing);
+            editorCanvas.addEventListener('pointermove', drawPixel);
+            window.addEventListener('pointerup', stopDrawing);
+
+            // Stamp selector logic (Tabs inside Output Panel)
+            document.querySelectorAll('.panel-tab-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const siblings = e.target.parentNode.querySelectorAll('.panel-tab-btn');
+                    siblings.forEach(s => s.classList.remove('active'));
+                    e.target.classList.add('active');
+                    updateTileCode();
+                });
+            });
+
+            // Active draw color choice
+            document.querySelectorAll('.color-option').forEach(opt => {
+                opt.addEventListener('click', (e) => {
+                    document.querySelectorAll('.color-option').forEach(o => o.classList.remove('active'));
+                    const targetOpt = e.currentTarget;
+                    targetOpt.classList.add('active');
+                    activeColor = parseInt(targetOpt.getAttribute('data-color'), 10);
+                    activeColorLabel.textContent = COLOR_DESCRIPTIONS[activeColor];
+                });
+            });
+
+            // Quick Import Handler
+            document.getElementById('btn-import-tile-hex').addEventListener('click', importHexToSelectedTile);
+            
+            // Clipboard Copy Tile Data
+            document.getElementById('btn-copy-tile-code').addEventListener('click', () => {
+                copyToClipboard(tileCodeOutput.value, 'btn-copy-tile-code');
+            });
+
+            // Workspace Operations Toolbar
+            document.getElementById('tool-pencil').addEventListener('click', () => setTool('pencil'));
+            document.getElementById('tool-eraser').addEventListener('click', () => setTool('eraser'));
+            document.getElementById('tool-bucket').addEventListener('click', () => setTool('bucket'));
+            document.getElementById('tool-picker').addEventListener('click', () => setTool('picker'));
+            
+            document.getElementById('op-undo').addEventListener('click', undo);
+            document.getElementById('op-redo').addEventListener('click', redo);
+
+            document.getElementById('op-flip-h').addEventListener('click', () => { saveState(); flipHorizontal(); });
+            document.getElementById('op-flip-v').addEventListener('click', () => { saveState(); flipVertical(); });
+            document.getElementById('op-rotate-cw').addEventListener('click', () => { saveState(); rotateCW(); });
+            
+            document.getElementById('op-shift-u').addEventListener('click', () => { saveState(); shiftPixel('up'); });
+            document.getElementById('op-shift-d').addEventListener('click', () => { saveState(); shiftPixel('down'); });
+            document.getElementById('op-shift-l').addEventListener('click', () => { saveState(); shiftPixel('left'); });
+            document.getElementById('op-shift-r').addEventListener('click', () => { saveState(); shiftPixel('right'); });
+            
+            document.getElementById('op-clear').addEventListener('click', () => { saveState(); clearActiveTile(); });
+            document.getElementById('op-invert').addEventListener('click', () => { saveState(); invertActiveTile(); });
+
+            // SCREEN TILEMAP CONTROLS
+            mapCanvas.addEventListener('pointerdown', startDrawingMap);
+            mapCanvas.addEventListener('pointermove', drawTileOnMap);
+            window.addEventListener('pointerup', stopDrawingMap);
+
+            document.getElementById('map-tool-brush').addEventListener('click', () => setMapTool('pencil'));
+            document.getElementById('map-tool-eraser').addEventListener('click', () => setMapTool('eraser'));
+            document.getElementById('map-tool-fill').addEventListener('click', () => setMapTool('fill'));
+            
+            document.getElementById('btn-clear-map').addEventListener('click', clearMap);
+            document.getElementById('btn-fill-border').addEventListener('click', fillMapBorder);
+
+            // Tilemap Output Formats Buttons
+            document.querySelectorAll('[data-mapformat]').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const btns = e.target.parentNode.querySelectorAll('[data-mapformat]');
+                    btns.forEach(b => b.classList.remove('active'));
+                    e.target.classList.add('active');
+                    updateMapCode();
+                });
+            });
+
+            document.getElementById('btn-copy-map-code').addEventListener('click', () => {
+                copyToClipboard(mapCodeOutput.value, 'btn-copy-map-code');
+            });
+
+            mapZoomSelect.addEventListener('change', (e) => {
+                const scale = parseInt(e.target.value, 10);
+                mapCanvas.width = MAP_COLS * 8 * scale;
+                mapCanvas.height = MAP_ROWS * 8 * scale;
+                drawMap();
+            });
+
+            // Download layout PNG / Raw binary Screen map
+            document.getElementById('btn-download-map-bin').addEventListener('click', downloadMapBinary);
+            document.getElementById('btn-download-screen-png').addEventListener('click', downloadScreenPNG);
+
+            // PROJECT MANAGER ACTIONS
+            document.getElementById('btn-quick-save').addEventListener('click', () => downloadProjectJSON(true));
+            document.getElementById('btn-export-json').addEventListener('click', () => downloadProjectJSON(false));
+            document.getElementById('import-json-file').addEventListener('change', importProjectJSON);
+            
+            document.getElementById('btn-export-2bpp').addEventListener('click', download2bppBinary);
+            document.getElementById('import-2bpp-file').addEventListener('change', import2bppBinary);
+
+            document.getElementById('btn-export-map').addEventListener('click', downloadMapBinary);
+            document.getElementById('import-map-file').addEventListener('change', importMapBinary);
+
+            document.getElementById('btn-export-tileset-png').addEventListener('click', downloadTilesetPNG);
+            document.getElementById('btn-factory-reset').addEventListener('click', factoryResetWorkspace);
+            document.getElementById('btn-clear-tileset').addEventListener('click', clearEntireTileset);
+        }
+
+        // TOOL SELECTORS
+        function setTool(toolName) {
+            activeTool = toolName;
+            document.querySelectorAll('.tool-btn').forEach(btn => {
+                if(btn.id.startsWith('tool-')) btn.classList.remove('active');
+            });
+            document.getElementById(`tool-${toolName}`).classList.add('active');
+        }
+
+        function setMapTool(toolName) {
+            activeMapTool = toolName;
+            document.querySelectorAll('#map-designer-tab .tool-btn').forEach(btn => {
+                if(btn.id.startsWith('map-tool-')) btn.classList.remove('active');
+            });
+            document.getElementById(`map-tool-${toolName}`).classList.add('active');
+        }
+
+        // DYNAMIC RENDERING FOR TILESET LIBRARY
+        function renderTilesetGrid() {
+            const grid = document.getElementById('tileset-grid');
+            grid.innerHTML = '';
+
+            for (let idx = 0; idx < NUM_TILES; idx++) {
+                const card = document.createElement('div');
+                card.className = `tile-card ${idx === activeTileIndex ? 'active' : ''}`;
+                card.setAttribute('data-index', idx);
+                
+                const canvas = document.createElement('canvas');
+                canvas.width = 8;
+                canvas.height = 8;
+                
+                card.appendChild(canvas);
+                
+                const label = document.createElement('span');
+                label.className = 'tile-card-label';
+                label.textContent = `0x${idx.toString(16).toUpperCase().padStart(2, '0')}`;
+                card.appendChild(label);
+                
+                grid.appendChild(card);
+                
+                // Draw tile static image preview
+                drawMiniTilePreview(canvas, idx);
+
+                card.addEventListener('click', () => {
+                    selectTile(idx);
+                });
+            }
+        }
+
+        // DYNAMIC RENDERING FOR SCREEN MAP STAMPS
+        function renderStampGrid() {
+            const grid = document.getElementById('tileset-grid-stamp');
+            grid.innerHTML = '';
+
+            for (let idx = 0; idx < NUM_TILES; idx++) {
+                const card = document.createElement('div');
+                card.className = `tile-card ${idx === activeStamp ? 'active' : ''}`;
+                card.setAttribute('data-stamp', idx);
+                
+                const canvas = document.createElement('canvas');
+                canvas.width = 8;
+                canvas.height = 8;
+                card.appendChild(canvas);
+                
+                const label = document.createElement('span');
+                label.className = 'tile-card-label';
+                label.textContent = `0x${idx.toString(16).toUpperCase().padStart(2, '0')}`;
+                card.appendChild(label);
+                
+                grid.appendChild(card);
+                
+                drawMiniTilePreview(canvas, idx);
+
+                card.addEventListener('click', () => {
+                    document.querySelectorAll('#tileset-grid-stamp .tile-card').forEach(c => c.classList.remove('active'));
+                    card.classList.add('active');
+                    activeStamp = idx;
+                    stampSelectedLabel.textContent = `Tile 0x${idx.toString(16).toUpperCase().padStart(2, '0')}`;
+                });
+            }
+        }
+
+        function drawMiniTilePreview(canvas, index) {
+            const ctx = canvas.getContext('2d');
+            const tileData = tiles[index];
+            ctx.clearRect(0,0,8,8);
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    ctx.fillStyle = currentPalette[tileData[r][c]];
+                    ctx.fillRect(c, r, 1, 1);
+                }
+            }
+        }
+
+        function selectTile(index) {
+            activeTileIndex = index;
+            document.querySelectorAll('#tileset-grid .tile-card').forEach(c => c.classList.remove('active'));
+            const selectedCard = document.querySelector(`#tileset-grid .tile-card[data-index="${index}"]`);
+            if (selectedCard) selectedCard.classList.add('active');
+
+            // Update details
+            tilesetSelectedCount.textContent = `${index + 1} / ${NUM_TILES} Selected`;
+            const hexOffset = (index * 16).toString(16).toUpperCase().padStart(4, '0');
+            tilesetOffsetLabel.textContent = `VRAM Offset: $${(0x8000 + index * 16).toString(16).toUpperCase()}`;
+
+            // Reset workspace undo buffers for new tile edits
+            undoStack = [];
+            redoStack = [];
+
+            drawEditor();
+            updateTilePreviews();
+            updateTileCode();
+        }
+
+        // UNDO / REDO HISTORY FOR WORKSPACE
+        function saveState() {
+            const tileClone = tiles[activeTileIndex].map(row => new Uint8Array(row));
+            undoStack.push(tileClone);
+            if (undoStack.length > MAX_HISTORY) undoStack.shift();
+            redoStack = []; // Clear redo stack on manual state-mutating action
+        }
+
+        function undo() {
+            if (undoStack.length === 0) return;
+            const currentTileClone = tiles[activeTileIndex].map(row => new Uint8Array(row));
+            redoStack.push(currentTileClone);
+            
+            const prevState = undoStack.pop();
+            tiles[activeTileIndex] = prevState;
+            
+            drawEditor();
+            updateTilePreviews();
+            updateTileCode();
+            updateMiniTilePreviewInLibrary(activeTileIndex);
+            drawMap();
+            updateTinyMapPreview();
+        }
+
+        function redo() {
+            if (redoStack.length === 0) return;
+            const currentTileClone = tiles[activeTileIndex].map(row => new Uint8Array(row));
+            undoStack.push(currentTileClone);
+            
+            const nextState = redoStack.pop();
+            tiles[activeTileIndex] = nextState;
+            
+            drawEditor();
+            updateTilePreviews();
+            updateTileCode();
+            updateMiniTilePreviewInLibrary(activeTileIndex);
+            drawMap();
+            updateTinyMapPreview();
+        }
+
+        // CORE WORKSPACE CANVAS RENDERING
+        function drawEditor() {
+            const ctx = editorCanvas.getContext('2d');
+            const width = editorCanvas.width;
+            const pSize = width / 8;
+            const currentTile = tiles[activeTileIndex];
+            
+            ctx.clearRect(0,0,width,width);
+            
+            // Draw pixels
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    ctx.fillStyle = currentPalette[currentTile[r][c]];
+                    ctx.fillRect(c * pSize, r * pSize, pSize, pSize);
+                }
+            }
+            
+            // Draw Overlay Grid
+            if (showGrid) {
+                ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+                ctx.lineWidth = 1;
+                for (let i = 1; i < 8; i++) {
+                    // vertical lines
+                    ctx.beginPath();
+                    ctx.moveTo(i * pSize, 0);
+                    ctx.lineTo(i * pSize, width);
+                    ctx.stroke();
+                    
+                    // horizontal lines
+                    ctx.beginPath();
+                    ctx.moveTo(0, i * pSize);
+                    ctx.lineTo(width, i * pSize);
+                    ctx.stroke();
+                }
+            }
+        }
+
+        // WORKSPACE CLICK/DRAG DRAWING ACTIONS
+        let lastPixelCoords = {r: -1, c: -1};
+
+        function startDrawing(e) {
+            e.preventDefault();
+            isDrawing = true;
+            saveState(); // Capture state before modifying pixels
+            lastPixelCoords = {r: -1, c: -1};
+            drawPixel(e);
+        }
+
+        function drawPixel(e) {
+            if (!isDrawing) return;
+            const rect = editorCanvas.getBoundingClientRect();
+            
+            // Client to canvas coords conversion
+            const x = Math.floor((e.clientX - rect.left) / (rect.width / 8));
+            const y = Math.floor((e.clientY - rect.top) / (rect.height / 8));
+            
+            // Bounds check
+            if (x < 0 || x >= 8 || y < 0 || y >= 8) return;
+            
+            // Prevent redundant drawing inside the exact same pixel in a single stroke
+            if (lastPixelCoords.r === y && lastPixelCoords.c === x) return;
+            lastPixelCoords = {r: y, c: x};
+
+            const currentTile = tiles[activeTileIndex];
+            
+            if (activeTool === 'pencil') {
+                currentTile[y][x] = activeColor;
+            } else if (activeTool === 'eraser') {
+                currentTile[y][x] = 0;
+            } else if (activeTool === 'picker') {
+                const pickedColor = currentTile[y][x];
+                selectColorFromValue(pickedColor);
+                setTool('pencil'); // automatically swap back to pen
+                return;
+            } else if (activeTool === 'bucket') {
+                floodFillTile(x, y, currentTile[y][x], activeColor);
+            }
+            
+            drawEditor();
+            updateTilePreviews();
+            updateTileCode();
+            updateMiniTilePreviewInLibrary(activeTileIndex);
+            
+            // If screen map draws this tile, redraw map too
+            drawMap();
+            updateTinyMapPreview();
+        }
+
+        function stopDrawing() {
+            isDrawing = false;
+        }
+
+        function selectColorFromValue(val) {
+            document.querySelectorAll('.color-option').forEach(o => o.classList.remove('active'));
+            const colorBtn = document.querySelector(`.color-option[data-color="${val}"]`);
+            if (colorBtn) colorBtn.classList.add('active');
+            activeColor = val;
+            activeColorLabel.textContent = COLOR_DESCRIPTIONS[val];
+        }
+
+        // BUCKET FLOOD FILL (RECURSIVE)
+        function floodFillTile(startX, startY, targetVal, replacementVal) {
+            if (targetVal === replacementVal) return;
+            const currentTile = tiles[activeTileIndex];
+            if (currentTile[startY][startX] !== targetVal) return;
+            
+            const queue = [{x: startX, y: startY}];
+            while (queue.length > 0) {
+                const {x, y} = queue.shift();
+                if (currentTile[y][x] === targetVal) {
+                    currentTile[y][x] = replacementVal;
+                    
+                    // Add neighbors
+                    if (x > 0) queue.push({x: x - 1, y: y});
+                    if (x < 7) queue.push({x: x + 1, y: y});
+                    if (y > 0) queue.push({x: x, y: y - 1});
+                    if (y < 7) queue.push({x: x, y: y + 1});
+                }
+            }
+        }
+
+        // TILE PREVIEW PIPELINE (RIGHT COLUMN TABS)
+        function updateTilePreviews() {
+            const sizes = [8, 16, 32, 64];
+            sizes.forEach(size => {
+                const canvas = document.getElementById(`preview-${size}`);
+                const ctx = canvas.getContext('2d');
+                const pSize = size / 8;
+                const currentTile = tiles[activeTileIndex];
+                
+                ctx.clearRect(0,0,size,size);
+                for (let r = 0; r < 8; r++) {
+                    for (let c = 0; c < 8; c++) {
+                        ctx.fillStyle = currentPalette[currentTile[r][c]];
+                        ctx.fillRect(c * pSize, r * pSize, pSize, pSize);
+                    }
+                }
+            });
+        }
+
+        function updateMiniTilePreviewInLibrary(idx) {
+            const canvasInLib = document.querySelector(`#tileset-grid .tile-card[data-index="${idx}"] canvas`);
+            if (canvasInLib) drawMiniTilePreview(canvasInLib, idx);
+            
+            const canvasInStamps = document.querySelector(`#tileset-grid-stamp .tile-card[data-stamp="${idx}"] canvas`);
+            if (canvasInStamps) drawMiniTilePreview(canvasInStamps, idx);
+        }
+
+        // GRID MANIPULATION LOGICS
+        function clearActiveTile() {
+            const currentTile = tiles[activeTileIndex];
+            for(let r=0; r<8; r++) currentTile[r].fill(0);
+            
+            drawEditor();
+            updateTilePreviews();
+            updateTileCode();
+            updateMiniTilePreviewInLibrary(activeTileIndex);
+            drawMap();
+            updateTinyMapPreview();
+        }
+
+        function invertActiveTile() {
+            const currentTile = tiles[activeTileIndex];
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    currentTile[r][c] = 3 - currentTile[r][c]; // Inverts 0<->3, 1<->2
+                }
+            }
+            drawEditor();
+            updateTilePreviews();
+            updateTileCode();
+            updateMiniTilePreviewInLibrary(activeTileIndex);
+            drawMap();
+            updateTinyMapPreview();
+        }
+
+        function flipHorizontal() {
+            const currentTile = tiles[activeTileIndex];
+            for (let r = 0; r < 8; r++) {
+                currentTile[r].reverse();
+            }
+            drawEditor();
+            updateTilePreviews();
+            updateTileCode();
+            updateMiniTilePreviewInLibrary(activeTileIndex);
+            drawMap();
+            updateTinyMapPreview();
+        }
+
+        function flipVertical() {
+            tiles[activeTileIndex].reverse();
+            drawEditor();
+            updateTilePreviews();
+            updateTileCode();
+            updateMiniTilePreviewInLibrary(activeTileIndex);
+            drawMap();
+            updateTinyMapPreview();
+        }
+
+        function rotateCW() {
+            const currentTile = tiles[activeTileIndex];
+            const original = currentTile.map(row => new Uint8Array(row));
+            
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    currentTile[c][7 - r] = original[r][c];
+                }
+            }
+            drawEditor();
+            updateTilePreviews();
+            updateTileCode();
+            updateMiniTilePreviewInLibrary(activeTileIndex);
+            drawMap();
+            updateTinyMapPreview();
+        }
+
+        function shiftPixel(direction) {
+            const currentTile = tiles[activeTileIndex];
+            const original = currentTile.map(row => new Uint8Array(row));
+            
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    let sourceR = r;
+                    let sourceC = c;
+                    
+                    if (direction === 'up') sourceR = (r + 1) % 8;
+                    else if (direction === 'down') sourceR = (r + 7) % 8;
+                    else if (direction === 'left') sourceC = (c + 1) % 8;
+                    else if (direction === 'right') sourceC = (c + 7) % 8;
+                    
+                    currentTile[r][c] = original[sourceR][sourceC];
+                }
+            }
+            drawEditor();
+            updateTilePreviews();
+            updateTileCode();
+            updateMiniTilePreviewInLibrary(activeTileIndex);
+            drawMap();
+            updateTinyMapPreview();
+        }
+
+        // GAME BOY 2BPP (2 BITS PER PIXEL) GRAPHICS ENCODER
+        function encodeTileToBytes(tileData) {
+            const bytes = [];
+            for (let r = 0; r < 8; r++) {
+                let lowByte = 0;
+                let highByte = 0;
+                for (let c = 0; c < 8; c++) {
+                    const colorIndex = tileData[r][c];
+                    const bit0 = colorIndex & 1;
+                    const bit1 = (colorIndex >> 1) & 1;
+                    
+                    const shift = 7 - c;
+                    lowByte |= (bit0 << shift);
+                    highByte |= (bit1 << shift);
+                }
+                bytes.push(lowByte);
+                bytes.push(highByte);
+            }
+            return bytes;
+        }
+
+        // GAME BOY 2BPP GRAPHICS DECODER
+        function decodeBytesToTile(bytes, offset = 0) {
+            const tile = [];
+            for (let r = 0; r < 8; r++) {
+                const lowByte = bytes[offset + r * 2];
+                const highByte = bytes[offset + r * 2 + 1];
+                const row = new Uint8Array(8);
+                
+                for (let c = 0; c < 8; c++) {
+                    const shift = 7 - c;
+                    const bit0 = (lowByte >> shift) & 1;
+                    const bit1 = (highByte >> shift) & 1;
+                    row[c] = bit0 | (bit1 << 1);
+                }
+                tile.push(row);
+            }
+            return tile;
+        }
+
+        // CODE GENERATOR EXPORTER FOR ACTIVE TILE
+        function updateTileCode() {
+            const activeFormatBtn = document.querySelector('.panel-tab-btn.active');
+            const format = activeFormatBtn ? activeFormatBtn.getAttribute('data-format') : 'hex';
+            const encoded = encodeTileToBytes(tiles[activeTileIndex]);
+            
+            let outputText = '';
+            
+            if (format === 'hex') {
+                outputText = encoded.map(b => b.toString(16).toUpperCase().padStart(2, '0')).join(' ');
+            } else if (format === 'gbdk') {
+                const label = `tile_0x${activeTileIndex.toString(16).toUpperCase().padStart(2, '0')}`;
+                outputText = `// Game Boy Tile data - ID 0x${activeTileIndex.toString(16).toUpperCase().padStart(2, '0')}
+`;
+                outputText += `const unsigned char ${label}[16] = {
+    `;
+                outputText += encoded.map(b => `0x${b.toString(16).toUpperCase().padStart(2, '0')}`).join(', ');
+                outputText += `
+};`;
+            } else if (format === 'rgbds') {
+                const label = `Tile_${activeTileIndex.toString(16).toUpperCase().padStart(2, '0')}`;
+                outputText = `; Game Boy ASM Tile data
+${label}:
+    DB `;
+                outputText += encoded.map(b => `$${b.toString(16).toUpperCase().padStart(2, '0')}`).join(',');
+            } else if (format === 'binary') {
+                // Binary string format representation
+                outputText = encoded.map(b => `0b${b.toString(2).padStart(8, '0')}`).join('');
+            }
+            
+            tileCodeOutput.value = outputText;
+        }
+
+        // CODE IMPORTER LOGIC
+        function importHexToSelectedTile() {
+            const rawText = tileImportInput.value.trim();
+            if (!rawText) return;
+
+            // Extract all 2-digit hex sequences
+            const cleanHexArray = rawText.match(/[0-9a-fA-F]{2}/g);
+            
+            if (!cleanHexArray || cleanHexArray.length < 16) {
+                alert("Error parsing HEX input! Please paste exactly 16 hex byte pairs (32 characters total excluding separators).");
+                return;
+            }
+
+            const parsedBytes = cleanHexArray.slice(0, 16).map(h => parseInt(h, 16));
+            
+            saveState();
+            
+            // Decode back to the active tile array
+            tiles[activeTileIndex] = decodeBytesToTile(parsedBytes);
+            
+            drawEditor();
+            updateTilePreviews();
+            updateTileCode();
+            updateMiniTilePreviewInLibrary(activeTileIndex);
+            
+            drawMap();
+            updateTinyMapPreview();
+            
+            tileImportInput.value = ''; // Clean input
+        }
+
+        // ==========================================
+        // TAB 2: MAP DESIGNER CANVAS PIPELINE
+        // ==========================================
+        function getMapScale() {
+            return parseInt(mapZoomSelect.value, 10);
+        }
+
+        function drawMap() {
+            const ctx = mapCanvas.getContext('2d');
+            const scale = getMapScale();
+            const tilePixelSize = 8 * scale;
+            
+            ctx.clearRect(0, 0, mapCanvas.width, mapCanvas.height);
+            
+            for (let r = 0; r < MAP_ROWS; r++) {
+                for (let c = 0; c < MAP_COLS; c++) {
+                    const tileIndex = tilemap[r * MAP_COLS + c];
+                    const tileData = tiles[tileIndex];
+                    
+                    // Render 8x8 tile pixels
+                    for (let tr = 0; tr < 8; tr++) {
+                        for (let tc = 0; tc < 8; tc++) {
+                            ctx.fillStyle = currentPalette[tileData[tr][tc]];
+                            ctx.fillRect(
+                                c * tilePixelSize + tc * scale, 
+                                r * tilePixelSize + tr * scale, 
+                                scale, 
+                                scale
+                            );
+                        }
+                    }
+                }
+            }
+            
+            // Draw tile grid dividers overlay
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.15)';
+            ctx.lineWidth = 1;
+            for (let c = 1; c < MAP_COLS; c++) {
+                ctx.beginPath();
+                ctx.moveTo(c * tilePixelSize, 0);
+                ctx.lineTo(c * tilePixelSize, mapCanvas.height);
+                ctx.stroke();
+            }
+            for (let r = 1; r < MAP_ROWS; r++) {
+                ctx.beginPath();
+                ctx.moveTo(0, r * tilePixelSize);
+                ctx.lineTo(mapCanvas.width, r * tilePixelSize);
+                ctx.stroke();
+            }
+        }
+
+        function updateTinyMapPreview() {
+            const ctx = mapTinyPreview.getContext('2d');
+            ctx.clearRect(0,0,160,144);
+            for (let r = 0; r < MAP_ROWS; r++) {
+                for (let c = 0; c < MAP_COLS; c++) {
+                    const tileIndex = tilemap[r * MAP_COLS + c];
+                    const tileData = tiles[tileIndex];
+                    
+                    for (let tr = 0; tr < 8; tr++) {
+                        for (let tc = 0; tc < 8; tc++) {
+                            ctx.fillStyle = currentPalette[tileData[tr][tc]];
+                            ctx.fillRect(c * 8 + tc, r * 8 + tr, 1, 1);
+                        }
+                    }
+                }
+            }
+        }
+
+        // TILEMAP INTERACTIONS (DRAWING STAMP TILES)
+        let lastMapCoords = {r: -1, c: -1};
+
+        function startDrawingMap(e) {
+            e.preventDefault();
+            isDrawingMap = true;
+            lastMapCoords = {r: -1, c: -1};
+            drawTileOnMap(e);
+        }
+
+        function drawTileOnMap(e) {
+            const rect = mapCanvas.getBoundingClientRect();
+            const scale = getMapScale();
+            const tilePixelSize = 8 * scale;
+            
+            const col = Math.floor((e.clientX - rect.left) / (rect.width / MAP_COLS));
+            const row = Math.floor((e.clientY - rect.top) / (rect.height / MAP_ROWS));
+            
+            if (col < 0 || col >= MAP_COLS || row < 0 || row >= MAP_ROWS) return;
+
+            // Update interactive UI info panels
+            mapCoordsLabel.textContent = `Col: ${col}, Row: ${row}`;
+            const mapIdx = row * MAP_COLS + col;
+            mapOffsetLabel.textContent = `Addr: $9800 + ${mapIdx} ($${(0x9800 + mapIdx).toString(16).toUpperCase()})`;
+            
+            const tileUnderIndex = tilemap[mapIdx];
+            mapStampUnderCursor.textContent = `Tile 0x${tileUnderIndex.toString(16).toUpperCase().padStart(2, '0')}`;
+
+            if (!isDrawingMap) return;
+            if (lastMapCoords.r === row && lastMapCoords.c === col) return;
+            lastMapCoords = {r: row, c: col};
+
+            if (activeMapTool === 'pencil') {
+                tilemap[mapIdx] = activeStamp;
+            } else if (activeMapTool === 'eraser') {
+                tilemap[mapIdx] = 0; // standard blank background
+            } else if (activeMapTool === 'fill') {
+                floodFillMap(col, row, tilemap[mapIdx], activeStamp);
+            }
+
+            drawMap();
+            updateTinyMapPreview();
+            updateMapCode();
+        }
+
+        function stopDrawingMap() {
+            isDrawingMap = false;
+        }
+
+        function floodFillMap(startCol, startRow, targetVal, replacementVal) {
+            if (targetVal === replacementVal) return;
+            if (tilemap[startRow * MAP_COLS + startCol] !== targetVal) return;
+            
+            const queue = [{c: startCol, r: startRow}];
+            while (queue.length > 0) {
+                const {c, r} = queue.shift();
+                const idx = r * MAP_COLS + c;
+                
+                if (tilemap[idx] === targetVal) {
+                    tilemap[idx] = replacementVal;
+                    
+                    // Add orthogonal neighbors
+                    if (c > 0) queue.push({c: c - 1, r: r});
+                    if (c < MAP_COLS - 1) queue.push({c: c + 1, r: r});
+                    if (r > 0) queue.push({c: c, r: r - 1});
+                    if (r < MAP_ROWS - 1) queue.push({c: c, r: r + 1});
+                }
+            }
+        }
+
+        function clearMap() {
+            if (!confirm("Are you sure you want to clear the entire screen layout?")) return;
+            tilemap.fill(0);
+            drawMap();
+            updateTinyMapPreview();
+            updateMapCode();
+        }
+
+        function fillMapBorder() {
+            for (let r = 0; r < MAP_ROWS; r++) {
+                for (let c = 0; c < MAP_COLS; c++) {
+                    if (r === 0 || r === MAP_ROWS - 1 || c === 0 || c === MAP_COLS - 1) {
+                        tilemap[r * MAP_COLS + c] = activeStamp;
+                    }
+                }
+            }
+            drawMap();
+            updateTinyMapPreview();
+            updateMapCode();
+        }
+
+        // TILEMAP CODE EXPORTS
+        function updateMapCode() {
+            const activeFormatBtn = document.querySelector('#map-designer-tab .panel-tab-btn.active');
+            const format = activeFormatBtn ? activeFormatBtn.getAttribute('data-mapformat') : 'c';
+            
+            let outputText = '';
+            
+            if (format === 'c') {
+                outputText = `// Game Boy Screen Tilemap (20x18 tiles = 360 bytes)
+`;
+                outputText += `const unsigned char screen_tilemap[360] = {
+`;
+                for (let r = 0; r < MAP_ROWS; r++) {
+                    outputText += `    `;
+                    const rowVals = [];
+                    for (let c = 0; c < MAP_COLS; c++) {
+                        const val = tilemap[r * MAP_COLS + c];
+                        rowVals.push(`0x${val.toString(16).toUpperCase().padStart(2, '0')}`);
+                    }
+                    outputText += rowVals.join(', ');
+                    if (r < MAP_ROWS - 1) outputText += ',';
+                }
+                outputText += `
+};`;
+            } else if (format === 'asm') {
+                outputText = `; Game Boy ASM Screen Tilemap
+Screen_Tilemap:
+`;
+                for (let r = 0; r < MAP_ROWS; r++) {
+                    outputText += `    DB `;
+                    const rowVals = [];
+                    for (let c = 0; c < MAP_COLS; c++) {
+                        const val = tilemap[r * MAP_COLS + c];
+                        rowVals.push(`$${val.toString(16).toUpperCase().padStart(2, '0')}`);
+                    }
+                    outputText += rowVals.join(',') + `
+`;
+                }
+            } else if (format === 'hex') {
+                const hexBytes = [];
+                for (let i = 0; i < MAP_SIZE; i++) {
+                    hexBytes.push(tilemap[i].toString(16).toUpperCase().padStart(2, '0'));
+                }
+                outputText = hexBytes.join(' ');
+            }
+            
+            mapCodeOutput.value = outputText;
+        }
+
+        // ==========================================
+        // TAB 3: PROJECT IMPORT / EXPORT PIPELINE (RAW BINARY)
+        // ==========================================
+        
+        // Export 128 tiles to raw binary (CHR / .2bpp) -> 2048 bytes
+        function download2bppBinary() {
+            const buffer = new Uint8Array(NUM_TILES * 16);
+            for (let t = 0; t < NUM_TILES; t++) {
+                const bytes = encodeTileToBytes(tiles[t]);
+                for (let b = 0; b < 16; b++) {
+                    buffer[t * 16 + b] = bytes[b];
+                }
+            }
+            
+            triggerFileDownload(buffer, 'game_graphics.2bpp', 'application/octet-stream');
+        }
+
+        function import2bppBinary(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                const buffer = new Uint8Array(evt.target.result);
+                const loadedTiles = Math.min(NUM_TILES, Math.floor(buffer.length / 16));
+                
+                if (loadedTiles === 0) {
+                    alert("Invalid .2bpp file size! Minimum 16 bytes needed.");
+                    return;
+                }
+
+                saveState();
+                
+                for (let t = 0; t < loadedTiles; t++) {
+                    tiles[t] = decodeBytesToTile(buffer, t * 16);
+                }
+                
+                alert(`Successfully imported ${loadedTiles} sprite tiles from ${file.name}!`);
+                
+                // Redraw UI
+                renderTilesetGrid();
+                renderStampGrid();
+                selectTile(0);
+                drawMap();
+                updateTinyMapPreview();
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        // Export screen map index layout to binary (.map) -> 360 bytes
+        function downloadMapBinary() {
+            triggerFileDownload(tilemap, 'screen_layout.map', 'application/octet-stream');
+        }
+
+        function importMapBinary(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                const buffer = new Uint8Array(evt.target.result);
+                if (buffer.length < MAP_SIZE) {
+                    alert(`Invalid screen map size! Needs to be at least ${MAP_SIZE} bytes (Current: ${buffer.length} bytes).`);
+                    return;
+                }
+
+                tilemap.set(buffer.subarray(0, MAP_SIZE));
+                
+                alert(`Successfully loaded game screen mapping from ${file.name}!`);
+                
+                drawMap();
+                updateTinyMapPreview();
+                updateMapCode();
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        // Project full Workspace backups (JSON)
+        function downloadProjectJSON(isSilent = false) {
+            const projectData = {
+                version: "1.0",
+                tiles: tiles.map(t => t.map(r => Array.from(r))), // serializable structure
+                tilemap: Array.from(tilemap),
+                paletteTheme: currentPaletteName,
+                activeTileIndex: activeTileIndex,
+                activeStamp: activeStamp
+            };
+
+            const str = JSON.stringify(projectData, null, 2);
+            const bytes = new TextEncoder().encode(str);
+            
+            triggerFileDownload(bytes, 'gameboy_project_backup.json', 'application/json');
+            if(!isSilent) alert("Workspace configurations exported successfully!");
+        }
+
+        function importProjectJSON(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                try {
+                    const projectData = JSON.parse(evt.target.result);
+                    
+                    if (!projectData.tiles || !projectData.tilemap) {
+                        throw new Error("Missing required layout arrays inside JSON file structures.");
+                    }
+
+                    saveState();
+                    
+                    // Parse tileset back into Uint8Arrays
+                    tiles = projectData.tiles.map(t => t.map(r => new Uint8Array(r)));
+                    tilemap = new Uint8Array(projectData.tilemap);
+                    
+                    if (projectData.paletteTheme && THEME_PALETTES[projectData.paletteTheme]) {
+                        currentPaletteName = projectData.paletteTheme;
+                        currentPalette = THEME_PALETTES[currentPaletteName];
+                        themeSelect.value = currentPaletteName;
+                    }
+                    
+                    activeTileIndex = projectData.activeTileIndex || 0;
+                    activeStamp = projectData.activeStamp || 1;
+
+                    // Refresh UI
+                    renderTilesetGrid();
+                    renderStampGrid();
+                    selectTile(activeTileIndex);
+                    drawMap();
+                    updateTinyMapPreview();
+                    updateMapCode();
+                    
+                    alert("Project workspace loaded successfully from backup!");
+                } catch (err) {
+                    alert("Error parsing JSON schema: " + err.message);
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        // Export active workspace CHR Sheet to 2D PNG file (128 tiles in 8 columns x 16 rows)
+        function downloadTilesetPNG() {
+            const tempCanvas = document.createElement('canvas');
+            tempCanvas.width = 8 * 8; // 8 tiles across
+            tempCanvas.height = 16 * 8; // 16 tiles down
+            const ctx = tempCanvas.getContext('2d');
+            
+            for (let t = 0; t < NUM_TILES; t++) {
+                const colOffset = t % 8;
+                const rowOffset = Math.floor(t / 8);
+                const tileData = tiles[t];
+                
+                for (let r = 0; r < 8; r++) {
+                    for (let c = 0; c < 8; c++) {
+                        ctx.fillStyle = currentPalette[tileData[r][c]];
+                        ctx.fillRect(colOffset * 8 + c, rowOffset * 8 + r, 1, 1);
+                    }
+                }
+            }
+
+            const url = tempCanvas.toDataURL('image/png');
+            const link = document.createElement('a');
+            link.download = 'gameboy_chr_sheet.png';
+            link.href = url;
+            link.click();
+        }
+
+        // Download Screen Map view as native Game Boy scaled image PNG
+        function downloadScreenPNG() {
+            const tempCanvas = document.createElement('canvas');
+            tempCanvas.width = 160;
+            tempCanvas.height = 144;
+            const ctx = tempCanvas.getContext('2d');
+            
+            for (let r = 0; r < MAP_ROWS; r++) {
+                for (let c = 0; c < MAP_COLS; c++) {
+                    const tileIndex = tilemap[r * MAP_COLS + c];
+                    const tileData = tiles[tileIndex];
+                    
+                    for (let tr = 0; tr < 8; tr++) {
+                        for (let tc = 0; tc < 8; tc++) {
+                            ctx.fillStyle = currentPalette[tileData[tr][tc]];
+                            ctx.fillRect(c * 8 + tc, r * 8 + tr, 1, 1);
+                        }
+                    }
+                }
+            }
+
+            const url = tempCanvas.toDataURL('image/png');
+            const link = document.createElement('a');
+            link.download = 'screen_layout_capture.png';
+            link.href = url;
+            link.click();
+        }
+
+        // FILE DOWNLOADING HELPER
+        function triggerFileDownload(typedArray, filename, mimeType) {
+            const blob = new Blob([typedArray], {type: mimeType});
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.download = filename;
+            link.href = url;
+            link.click();
+            
+            // Clean allocation reference
+            setTimeout(() => URL.revokeObjectURL(url), 100);
+        }
+
+        // ERASE / FRESH RESET
+        function clearEntireTileset() {
+            if (!confirm("Are you sure you want to clear ALL 128 sprite tiles in your library? This cannot be undone!")) return;
+            saveState();
+            for (let t = 0; t < NUM_TILES; t++) {
+                for (let r = 0; r < 8; r++) {
+                    tiles[t][r].fill(0);
+                }
+            }
+            renderTilesetGrid();
+            renderStampGrid();
+            selectTile(0);
+            drawMap();
+            updateTinyMapPreview();
+        }
+
+        function factoryResetWorkspace() {
+            if (!confirm("Caution! This will completely reset your tileset library and screen layout back to standard factory demos. Proceed?")) return;
+            undoStack = [];
+            redoStack = [];
+            initWorkspace();
+            setupDefaultTiles();
+            setupDefaultMap();
+            
+            renderTilesetGrid();
+            renderStampGrid();
+            selectTile(0);
+            
+            drawMap();
+            updateTinyMapPreview();
+            updateMapCode();
+            
+            alert("Workspace restore factory settings complete.");
+        }
+
+        // CLIPBOARD HELPER
+        function copyToClipboard(text, elementId) {
+            navigator.clipboard.writeText(text).then(() => {
+                const targetBtn = document.getElementById(elementId);
+                const prevText = targetBtn.textContent;
+                targetBtn.textContent = '✅ Copied!';
+                setTimeout(() => {
+                    targetBtn.textContent = prevText;
+                }, 1500);
+            }).catch(err => {
+                alert("Failed to copy into clipboard: " + err);
+            });
+        }
+
+        // KEYBOARD SHORTCUTS ENGINE
+        function registerKeyboardShortcuts() {
+            window.addEventListener('keydown', (e) => {
+                // Ignore keypresses if typing in inputs
+                if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+
+                // Undo: Ctrl+Z or Cmd+Z
+                if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+                    e.preventDefault();
+                    undo();
+                }
+                
+                // Redo: Ctrl+Y or Cmd+Shift+Z
+                if (((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') || ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'z')) {
+                    e.preventDefault();
+                    redo();
+                }
+
+                // Numeric quick drawing color selector (keys 0, 1, 2, 3)
+                if (['0', '1', '2', '3'].includes(e.key)) {
+                    const chosenColor = parseInt(e.key, 10);
+                    selectColorFromValue(chosenColor);
+                }
+
+                // Tool selections
+                if (e.key.toLowerCase() === 'b') {
+                    setTool('pencil');
+                }
+                if (e.key.toLowerCase() === 'e') {
+                    setTool('eraser');
+                }
+                if (e.key.toLowerCase() === 'f') {
+                    setTool('bucket');
+                }
+                if (e.key.toLowerCase() === 'g') {
+                    setTool('picker');
+                }
+            });
+        }
+
+        // STARTUP MAIN
+        window.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
