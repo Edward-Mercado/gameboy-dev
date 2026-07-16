@@ -1,0 +1,15 @@
+DEF ROM_HEADER_ADDRESS EQU $0100
+DEF ROM_MAIN_ADDRESS   EQU $0150
+
+SECTION "header", ROM0[$0100]
+    di
+    jr main
+
+SECTION "main", ROM0[$0150]
+
+main:
+.loop:
+    ld a, 0
+    ld [$C000], a
+    inc a
+    jr .loop
